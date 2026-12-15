@@ -116,4 +116,9 @@ export const api = {
     const response = await axios.get(`${API_BASE_URL}/purchase-orders/${backlogItemId}`)
     return response.data
   },
+
+  async getQuarterlyReport() {
+    const response = await axios.get(`${API_BASE_URL}/reports/quarterly`)
+    return response.data
+  },
 }

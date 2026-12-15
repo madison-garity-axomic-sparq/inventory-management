@@ -1,6 +1,6 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from typing import List, Optional
+from typing import List, Literal, Optional
 import threading
 from datetime import datetime, timedelta
 from pydantic import BaseModel, Field
@@ -152,6 +152,29 @@ class RestockOrder(BaseModel):
     submitted_date: str
     lead_time_days: int
     expected_delivery: str
+
+class Task(BaseModel):
+    id: str
+    title: str
+    priority: str
+    dueDate: str
+    status: str
+
+class CreateTaskRequest(BaseModel):
+    # camelCase dueDate matches the shape the client's TasksModal already uses
+    # for its built-in mock tasks, so API tasks and mock tasks render alike.
+    title: str = Field(min_length=1)
+    priority: Literal["high", "medium", "low"] = "medium"
+    dueDate: str = Field(min_length=1)
+
+# User tasks and purchase orders, like restock orders below, live only in
+# memory and are cleared when the server restarts.
+tasks: list = []
+tasks_lock = threading.Lock()
+# Counter instead of len(tasks): tasks can be deleted, so a length-based id
+# could be handed out twice.
+task_counter = 0
+purchase_orders_lock = threading.Lock()
 
 # Submitted restock orders live only in memory, like the rest of the mock data,
 # so they are cleared whenever the server restarts.
@@ -409,6 +432,94 @@ def create_restock_order(request: CreateRestockOrderRequest):
 def get_restock_orders():
     """Get submitted restock orders, newest first"""
     return list(reversed(restock_orders))
+
+@app.get("/api/tasks", response_model=List[Task])
+def get_tasks():
+    """Get user-created tasks, newest first"""
+    return list(reversed(tasks))
+
+@app.post("/api/tasks", response_model=Task, status_code=201)
+def create_task(request: CreateTaskRequest):
+    """Create a task"""
+    global task_counter
+    title = request.title.strip()
+    if not title:
+        raise HTTPException(status_code=400, detail="Task title must not be blank")
+    with tasks_lock:
+        task_counter += 1
+        # String ids prefixed with "task-" can't collide with the client's
+        # built-in mock tasks, which use small integer ids.
+        task = {
+            "id": f"task-{task_counter}",
+            "title": title,
+            "priority": request.priority,
+            "dueDate": request.dueDate,
+            "status": "pending",
+        }
+        tasks.append(task)
+    return task
+
+def _find_task(task_id: str) -> dict:
+    task = next((t for t in tasks if t["id"] == task_id), None)
+    if task is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    return task
+
+@app.patch("/api/tasks/{task_id}", response_model=Task)
+def toggle_task(task_id: str):
+    """Toggle a task between pending and completed"""
+    with tasks_lock:
+        task = _find_task(task_id)
+        task["status"] = "completed" if task["status"] == "pending" else "pending"
+        return task
+
+@app.delete("/api/tasks/{task_id}", status_code=204)
+def delete_task(task_id: str):
+    """Delete a task"""
+    with tasks_lock:
+        tasks.remove(_find_task(task_id))
+
+@app.post("/api/purchase-orders", response_model=PurchaseOrder, status_code=201)
+def create_purchase_order(request: CreatePurchaseOrderRequest):
+    """Create a purchase order for a backlog (shortage) item"""
+    if not any(b["id"] == request.backlog_item_id for b in backlog_items):
+        raise HTTPException(status_code=404, detail="Backlog item not found")
+    if not request.supplier_name.strip():
+        raise HTTPException(status_code=400, detail="Supplier name must not be blank")
+    if request.quantity <= 0:
+        raise HTTPException(status_code=400, detail="Quantity must be greater than zero")
+    if request.unit_cost < 0:
+        raise HTTPException(status_code=400, detail="Unit cost must not be negative")
+
+    with purchase_orders_lock:
+        # One PO per backlog item: /api/backlog reports has_purchase_order and
+        # the GET below looks a PO up by backlog item, so a second would be
+        # unreachable.
+        if any(po["backlog_item_id"] == request.backlog_item_id for po in purchase_orders):
+            raise HTTPException(status_code=409, detail="This backlog item already has a purchase order")
+        po = {
+            "id": f"PO-{len(purchase_orders) + 1:04d}",
+            "backlog_item_id": request.backlog_item_id,
+            "supplier_name": request.supplier_name.strip(),
+            "quantity": request.quantity,
+            "unit_cost": request.unit_cost,
+            "expected_delivery_date": request.expected_delivery_date,
+            "status": "pending",
+            "created_date": datetime.now().replace(microsecond=0).isoformat(),
+            "notes": request.notes,
+        }
+        # Appending to the list shared with mock_data makes /api/backlog
+        # report has_purchase_order for this item straight away.
+        purchase_orders.append(po)
+    return po
+
+@app.get("/api/purchase-orders/{backlog_item_id}", response_model=PurchaseOrder)
+def get_purchase_order_by_backlog_item(backlog_item_id: str):
+    """Get the purchase order for a backlog item"""
+    po = next((p for p in purchase_orders if p["backlog_item_id"] == backlog_item_id), None)
+    if po is None:
+        raise HTTPException(status_code=404, detail="No purchase order for this backlog item")
+    return po
 
 if __name__ == "__main__":
     import uvicorn

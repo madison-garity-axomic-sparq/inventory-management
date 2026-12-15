@@ -6,6 +6,7 @@ export default {
     orders: 'Orders',
     finance: 'Finance',
     demandForecast: 'Demand Forecast',
+    restocking: 'Restocking',
     companyName: 'Catalyst Components',
     subtitle: 'Inventory Management System'
   },
@@ -106,6 +107,12 @@ export default {
     title: 'Orders',
     description: 'View and manage customer orders',
     allOrders: 'All Orders',
+    submittedOrders: 'Submitted Orders',
+    noSubmittedOrders: 'No restock orders have been submitted yet',
+    statusSubmitted: 'Submitted',
+    leadTime: 'Lead Time',
+    submittedDate: 'Submitted Date',
+    leadTimeDays: '{count} days',
     totalOrders: 'Total Orders',
     totalRevenue: 'Total Revenue',
     avgOrderValue: 'Avg Order Value',
@@ -126,6 +133,37 @@ export default {
       status: 'Status',
       expectedDelivery: 'Expected Delivery',
       actualDelivery: 'Actual Delivery'
+    }
+  },
+
+  // Restocking
+  restocking: {
+    title: 'Restocking',
+    description: 'Plan restock orders from forecasted demand within a budget',
+    budget: 'Budget',
+    budgetHint: 'Items are recommended by demand growth until the budget is used',
+    candidates: 'Restock Candidates',
+    noCandidates: 'No items need restocking based on current forecasts',
+    selectedTotal: 'Selected Total',
+    remainingBudget: 'Remaining Budget',
+    estimatedLeadTime: 'Estimated Lead Time',
+    daysValue: '{count} days',
+    itemCount: 'Items Selected',
+    placeOrder: 'Place Order',
+    submitting: 'Submitting...',
+    successMessage: 'Restock order {orderNumber} submitted.',
+    viewOrders: 'View in Orders',
+    submitFailed: 'Failed to place restock order',
+    notRecommended: 'Outside budget',
+    table: {
+      select: 'Select',
+      sku: 'SKU',
+      name: 'Item Name',
+      trend: 'Trend',
+      quantity: 'Quantity',
+      unitCost: 'Unit Cost',
+      lineTotal: 'Line Total',
+      leadTime: 'Lead Time (days)'
     }
   },
 
@@ -309,6 +347,33 @@ export default {
     english: 'English',
     japanese: 'Japanese',
     selectLanguage: 'Select Language'
+  },
+
+  // Purchase orders
+  purchaseOrder: {
+    create: 'Create PO',
+    view: 'View PO',
+    createTitle: 'Create Purchase Order',
+    viewTitle: 'Purchase Order Details',
+    item: 'Item',
+    orderId: 'Order ID',
+    shortage: 'Shortage',
+    units: 'units',
+    supplierName: 'Supplier Name',
+    quantity: 'Quantity',
+    unitCost: 'Unit Cost (USD)',
+    total: 'Total',
+    expectedDelivery: 'Expected Delivery Date',
+    notes: 'Notes (optional)',
+    submit: 'Create Purchase Order',
+    submitting: 'Creating...',
+    poId: 'PO ID',
+    status: 'Status',
+    createdDate: 'Created Date',
+    loadFailed: 'Failed to load purchase order',
+    createFailed: 'Failed to create purchase order',
+    statuses: { pending: 'Pending' },
+    required: 'Required'
   },
 
   // Common

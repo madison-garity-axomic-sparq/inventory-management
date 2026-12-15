@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: client-wide-reuse
+expected_outcome: |
+  A ranked report of cross-component duplication in client/src (duplicated helpers, repeated modal markup/CSS, helpers that already exist in utils/composables) with file:line evidence, where each item says what to create or reuse; differing implementations called out as inconsistencies; no code edits.

@@ -1,7 +1,9 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from typing import List, Optional
-from pydantic import BaseModel
+import threading
+from datetime import datetime, timedelta
+from pydantic import BaseModel, Field
 from mock_data import inventory_items, orders, demand_forecasts, backlog_items, spending_summary, monthly_spending, category_spending, recent_transactions, purchase_orders
 
 app = FastAPI(title="Factory Inventory Management System")
@@ -89,6 +91,8 @@ class DemandForecast(BaseModel):
     forecasted_demand: int
     trend: str
     period: str
+    unit_cost: float
+    lead_time_days: int
 
 class BacklogItem(BaseModel):
     id: str
@@ -119,6 +123,42 @@ class CreatePurchaseOrderRequest(BaseModel):
     unit_cost: float
     expected_delivery_date: str
     notes: Optional[str] = None
+
+class RestockOrderItem(BaseModel):
+    sku: str
+    name: str
+    quantity: int
+    unit_cost: float
+    lead_time_days: int
+
+class RestockRequestItem(BaseModel):
+    # Only the SKU and quantity are taken from the client. Any name, unit_cost
+    # or lead_time_days it also sends are ignored (Pydantic drops extra fields)
+    # and looked up from the demand forecast data instead.
+    sku: str
+    quantity: int
+
+class CreateRestockOrderRequest(BaseModel):
+    items: List[RestockRequestItem]
+    budget: float = Field(ge=0)
+
+class RestockOrder(BaseModel):
+    id: str
+    order_number: str
+    items: List[RestockOrderItem]
+    total_value: float
+    budget: float
+    status: str
+    submitted_date: str
+    lead_time_days: int
+    expected_delivery: str
+
+# Submitted restock orders live only in memory, like the rest of the mock data,
+# so they are cleared whenever the server restarts.
+restock_orders: list = []
+# FastAPI runs sync endpoints in a threadpool, so numbering and appending a new
+# order must happen under a lock or two concurrent POSTs could share an id.
+restock_orders_lock = threading.Lock()
 
 # API endpoints
 @app.get("/")
@@ -303,6 +343,72 @@ def get_monthly_trends():
     result = list(months.values())
     result.sort(key=lambda x: x['month'])
     return result
+
+@app.post("/api/restock-orders", response_model=RestockOrder, status_code=201)
+def create_restock_order(request: CreateRestockOrderRequest):
+    """Submit a restocking order built from demand forecast recommendations"""
+    if not request.items:
+        raise HTTPException(status_code=400, detail="Restock order must contain at least one item")
+    if any(item.quantity <= 0 for item in request.items):
+        raise HTTPException(status_code=400, detail="Item quantities must be greater than zero")
+
+    skus = [item.sku for item in request.items]
+    if len(skus) != len(set(skus)):
+        raise HTTPException(status_code=400, detail="Each SKU may appear only once per order")
+
+    # Price and lead time come from the server's forecast data, never from the
+    # request, so a client can't lower costs to slip an order under budget.
+    forecasts_by_sku = {f["item_sku"]: f for f in demand_forecasts}
+    unknown = [sku for sku in skus if sku not in forecasts_by_sku]
+    if unknown:
+        raise HTTPException(status_code=400, detail=f"Unknown SKU(s): {', '.join(unknown)}")
+
+    items = []
+    for item in request.items:
+        forecast = forecasts_by_sku[item.sku]
+        items.append({
+            "sku": item.sku,
+            "name": forecast["item_name"],
+            "quantity": item.quantity,
+            "unit_cost": forecast["unit_cost"],
+            "lead_time_days": forecast["lead_time_days"],
+        })
+
+    # Compare in whole cents: rounding a float total first could let an order
+    # a fraction of a cent over budget pass, and float sums can drift.
+    total_cents = sum(round(i["quantity"] * i["unit_cost"] * 100) for i in items)
+    if total_cents > round(request.budget * 100):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Order total {total_cents / 100:.2f} exceeds budget {request.budget:.2f}"
+        )
+
+    # Items ship together, so the order arrives when its slowest item does.
+    lead_time_days = max(i["lead_time_days"] for i in items)
+    submitted = datetime.now().replace(microsecond=0)
+
+    with restock_orders_lock:
+        # Sequential numbering from the count so far; orders are never deleted
+        # while the server runs, so the count only grows.
+        sequence = len(restock_orders) + 1
+        order = {
+            "id": f"rst-{sequence}",
+            "order_number": f"RST-{submitted.year}-{sequence:04d}",
+            "items": items,
+            "total_value": total_cents / 100,
+            "budget": request.budget,
+            "status": "Submitted",
+            "submitted_date": submitted.isoformat(),
+            "lead_time_days": lead_time_days,
+            "expected_delivery": (submitted + timedelta(days=lead_time_days)).isoformat(),
+        }
+        restock_orders.append(order)
+    return order
+
+@app.get("/api/restock-orders", response_model=List[RestockOrder])
+def get_restock_orders():
+    """Get submitted restock orders, newest first"""
+    return list(reversed(restock_orders))
 
 if __name__ == "__main__":
     import uvicorn

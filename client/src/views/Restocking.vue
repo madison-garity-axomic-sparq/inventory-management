@@ -9,7 +9,9 @@
     <div v-else-if="error" class="error">{{ error }}</div>
     <div v-else>
       <div v-if="successOrder" class="banner banner-success" role="status">
-        <span>{{ t('restocking.successMessage', { orderNumber: successOrder.order_number }) }}</span>
+        <span>{{
+          t('restocking.successMessage', { orderNumber: successOrder.order_number })
+        }}</span>
         <router-link to="/orders" class="banner-link">{{ t('restocking.viewOrders') }}</router-link>
       </div>
       <div v-if="submitError" class="banner banner-error" role="alert">{{ submitError }}</div>
@@ -42,7 +44,9 @@
         </div>
         <div class="stat-card warning">
           <div class="stat-label">{{ t('restocking.estimatedLeadTime') }}</div>
-          <div class="stat-value">{{ t('restocking.daysValue', { count: estimatedLeadTime }) }}</div>
+          <div class="stat-value">
+            {{ t('restocking.daysValue', { count: estimatedLeadTime }) }}
+          </div>
         </div>
         <div class="stat-card">
           <div class="stat-label">{{ t('restocking.itemCount') }}</div>
@@ -62,7 +66,9 @@
             {{ submitting ? t('restocking.submitting') : t('restocking.placeOrder') }}
           </button>
         </div>
-        <div v-if="candidates.length === 0" class="empty-state">{{ t('restocking.noCandidates') }}</div>
+        <div v-if="candidates.length === 0" class="empty-state">
+          {{ t('restocking.noCandidates') }}
+        </div>
         <div v-else class="table-container">
           <table>
             <thead>
@@ -92,7 +98,9 @@
                     @change="toggleItem(item.sku)"
                   />
                 </td>
-                <td><strong>{{ item.sku }}</strong></td>
+                <td>
+                  <strong>{{ item.sku }}</strong>
+                </td>
                 <td>
                   {{ item.name }}
                   <span v-if="!recommendedSkus.has(item.sku)" class="muted-note">
@@ -104,7 +112,9 @@
                 </td>
                 <td>{{ item.quantity }}</td>
                 <td>{{ currencySymbol }}{{ item.unit_cost.toLocaleString() }}</td>
-                <td><strong>{{ currencySymbol }}{{ item.lineCost.toLocaleString() }}</strong></td>
+                <td>
+                  <strong>{{ currencySymbol }}{{ item.lineCost.toLocaleString() }}</strong>
+                </td>
                 <td>{{ item.lead_time_days }}</td>
               </tr>
             </tbody>
@@ -140,27 +150,29 @@ const successOrder = ref(null)
 // ranked by growth % ((forecasted - current) / current), highest first, so the
 // fastest-growing items get budget priority.
 const candidates = computed(() => {
-  return forecasts.value
-    .map(f => {
-      const quantity = Math.max(0, f.forecasted_demand - f.current_demand)
-      return {
-        sku: f.item_sku,
-        name: f.item_name,
-        trend: f.trend,
-        quantity,
-        unit_cost: f.unit_cost,
-        lead_time_days: f.lead_time_days,
-        lineCost: quantity * f.unit_cost,
-        // Integer cents so the greedy fill compares exact values (see recommended)
-        lineCents: Math.round(quantity * f.unit_cost * 100),
-        // Guard against division by zero when current demand is 0
-        growth: f.current_demand > 0 ? quantity / f.current_demand : Infinity
-      }
-    })
-    .filter(c => c.quantity > 0)
-    // Items with current_demand 0 get Infinity growth and rank first. Infinity - Infinity
-    // is NaN, which sort treats as 0, so tied Infinity items are considered equal.
-    .sort((a, b) => b.growth - a.growth)
+  return (
+    forecasts.value
+      .map((f) => {
+        const quantity = Math.max(0, f.forecasted_demand - f.current_demand)
+        return {
+          sku: f.item_sku,
+          name: f.item_name,
+          trend: f.trend,
+          quantity,
+          unit_cost: f.unit_cost,
+          lead_time_days: f.lead_time_days,
+          lineCost: quantity * f.unit_cost,
+          // Integer cents so the greedy fill compares exact values (see recommended)
+          lineCents: Math.round(quantity * f.unit_cost * 100),
+          // Guard against division by zero when current demand is 0
+          growth: f.current_demand > 0 ? quantity / f.current_demand : Infinity,
+        }
+      })
+      .filter((c) => c.quantity > 0)
+      // Items with current_demand 0 get Infinity growth and rank first. Infinity - Infinity
+      // is NaN, which sort treats as 0, so tied Infinity items are considered equal.
+      .sort((a, b) => b.growth - a.growth)
+  )
 })
 
 // Slider max: total cost of all candidates, rounded up to the next 100
@@ -186,7 +198,7 @@ const recommended = computed(() => {
   return picked
 })
 
-const recommendedSkus = computed(() => new Set(recommended.value.map(c => c.sku)))
+const recommendedSkus = computed(() => new Set(recommended.value.map((c) => c.sku)))
 
 const resetSelection = () => {
   selectedSkus.value = new Set(recommendedSkus.value)
@@ -215,7 +227,9 @@ const toggleItem = (sku) => {
 
 // Only recommended items can be checked, so selection never exceeds budget
 const selectedItems = computed(() => {
-  return candidates.value.filter(c => selectedSkus.value.has(c.sku) && recommendedSkus.value.has(c.sku))
+  return candidates.value.filter(
+    (c) => selectedSkus.value.has(c.sku) && recommendedSkus.value.has(c.sku),
+  )
 })
 
 const selectedTotal = computed(() => selectedItems.value.reduce((sum, c) => sum + c.lineCost, 0))
@@ -248,14 +262,14 @@ const placeOrder = async () => {
   successOrder.value = null
   try {
     const order = await api.createRestockOrder({
-      items: selectedItems.value.map(c => ({
+      items: selectedItems.value.map((c) => ({
         sku: c.sku,
         name: c.name,
         quantity: c.quantity,
         unit_cost: c.unit_cost,
-        lead_time_days: c.lead_time_days
+        lead_time_days: c.lead_time_days,
       })),
-      budget: budget.value
+      budget: budget.value,
     })
     successOrder.value = order
     // Intentionally leave nothing ticked (rather than re-ticking the recommendation)

@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: demand-page-sluggish
+expected_outcome: |
+  A focused performance analysis of client/src/views/Demand.vue that identifies the repeated getForecastsByTrend template calls and proposes computed properties, with file:line evidence, calibrated to the app's small data size, and no code edits.

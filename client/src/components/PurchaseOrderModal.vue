@@ -5,11 +5,18 @@
         <div class="modal-container" @click.stop>
           <div class="modal-header">
             <h3 class="modal-title">
-              {{ mode === 'create' ? t('purchaseOrder.createTitle') : t('purchaseOrder.viewTitle') }}
+              {{
+                mode === 'create' ? t('purchaseOrder.createTitle') : t('purchaseOrder.viewTitle')
+              }}
             </h3>
             <button class="close-button" @click="close">
               <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-                <path d="M15 5L5 15M5 5L15 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                <path
+                  d="M15 5L5 15M5 5L15 15"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                />
               </svg>
             </button>
           </div>
@@ -46,7 +53,13 @@
                 </label>
                 <label class="form-field">
                   <span class="info-label">{{ t('purchaseOrder.unitCost') }}</span>
-                  <input v-model.number="form.unit_cost" type="number" min="0" step="0.01" required />
+                  <input
+                    v-model.number="form.unit_cost"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    required
+                  />
                 </label>
                 <label class="form-field full">
                   <span class="info-label">{{ t('purchaseOrder.expectedDelivery') }}</span>
@@ -67,7 +80,9 @@
             </div>
 
             <div class="modal-footer">
-              <button type="button" class="btn-secondary" @click="close">{{ t('common.cancel') }}</button>
+              <button type="button" class="btn-secondary" @click="close">
+                {{ t('common.cancel') }}
+              </button>
               <button type="submit" class="btn-primary" :disabled="submitting || !isValid">
                 {{ submitting ? t('purchaseOrder.submitting') : t('purchaseOrder.submit') }}
               </button>
@@ -139,12 +154,18 @@ const { t, currentCurrency, translateProductName } = useI18n()
 const props = defineProps({
   isOpen: { type: Boolean, default: false },
   backlogItem: { type: Object, default: null },
-  mode: { type: String, default: 'create' }
+  mode: { type: String, default: 'create' },
 })
 
 const emit = defineEmits(['close', 'po-created'])
 
-const form = ref({ supplier_name: '', quantity: 1, unit_cost: null, expected_delivery_date: '', notes: '' })
+const form = ref({
+  supplier_name: '',
+  quantity: 1,
+  unit_cost: null,
+  expected_delivery_date: '',
+  notes: '',
+})
 const submitting = ref(false)
 const loading = ref(false)
 const error = ref(null)
@@ -155,14 +176,18 @@ const shortage = computed(() => {
   return Math.max(props.backlogItem.quantity_needed - props.backlogItem.quantity_available, 0)
 })
 
-const total = computed(() => (Number(form.value.quantity) || 0) * (Number(form.value.unit_cost) || 0))
+const total = computed(
+  () => (Number(form.value.quantity) || 0) * (Number(form.value.unit_cost) || 0),
+)
 
 const isValid = computed(() => {
   const f = form.value
   return (
     f.supplier_name.trim().length > 0 &&
-    Number.isInteger(f.quantity) && f.quantity > 0 &&
-    typeof f.unit_cost === 'number' && f.unit_cost >= 0 &&
+    Number.isInteger(f.quantity) &&
+    f.quantity > 0 &&
+    typeof f.unit_cost === 'number' &&
+    f.unit_cost >= 0 &&
     !!f.expected_delivery_date
   )
 })
@@ -173,7 +198,7 @@ const errorMessage = (err, fallbackKey) => {
   const detail = err?.response?.data?.detail
   // FastAPI validation errors return detail as an array of objects
   if (typeof detail === 'string') return detail
-  if (Array.isArray(detail)) return detail.map(d => d.msg).join('; ')
+  if (Array.isArray(detail)) return detail.map((d) => d.msg).join('; ')
   return t(fallbackKey)
 }
 
@@ -189,7 +214,7 @@ const submit = async () => {
       quantity: f.quantity,
       unit_cost: f.unit_cost,
       expected_delivery_date: f.expected_delivery_date,
-      notes: f.notes.trim() || null
+      notes: f.notes.trim() || null,
     })
     emit('po-created', created)
   } catch (err) {
@@ -228,11 +253,11 @@ watch(
       quantity: shortage.value || 1,
       unit_cost: null,
       expected_delivery_date: '',
-      notes: ''
+      notes: '',
     }
     if (props.mode === 'view') loadPO()
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 // Keep cents for unit costs/totals (formatCurrency rounds to whole units)

@@ -1,0 +1,5 @@
+# Bulk reformat commits, skipped by `git blame` (GitHub reads this file automatically).
+# Locally: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Format client/src with Prettier
+dda050838b50d566bfe5ad1585534ab429f93db4
